@@ -1,6 +1,6 @@
-# Latihan 5b — RESTful API: POST Endpoint, Form Request Validation & Sanitasi
+# Latihan 6 — Integrasi Fetch API pada Frontend
 
-> **Pemrograman Web 2 · BE-2b · Endpoint pengiriman pesan kontak**
+> **Pemrograman Web 2 · Integrasi REST API dan antarmuka portofolio**
 
 | | |
 |---|---|
@@ -8,24 +8,34 @@
 | **NPM** | 24312242 |
 | **Kelas** | IF 24 CX |
 | **Mata Kuliah** | Pemrograman Web 2 |
-| **Branch** | `Lat-5b_RestAPI_POST` |
+| **Branch** | `Lat-6_FetchIntegrasi` |
 | **Repository** | https://github.com/muhammadarkaanandrean/Portofolio_V2 |
-| **Link Branch** | https://github.com/muhammadarkaanandrean/Portofolio_V2/tree/Lat-5b_RestAPI_POST |
+| **Link Branch** | https://github.com/muhammadarkaanandrean/Portofolio_V2/tree/Lat-6_FetchIntegrasi |
 
 ## Roadmap
 
 ```
 Lat-5a (RESTful API — GET) ✅
         ↓
-Lat-5b (RESTful API — POST & Validasi)  ← LATIHAN INI
+Lat-5b (RESTful API — POST & Validasi) ✅
         ↓
-Lat-6 (Integrasi Fetch ke Frontend)
+Lat-6 (Integrasi Fetch ke Frontend) ← LATIHAN INI
 ```
 
-## Endpoint
+## Integrasi Frontend
+
+Halaman portofolio menggunakan Fetch API untuk mengambil profil, keahlian, proyek, dan sertifikat dari endpoint Laravel. Proyek dapat dicari berdasarkan judul, deskripsi, atau teknologi. Formulir kontak mengirim JSON dan menampilkan pesan validasi per field untuk respons HTTP 422. Widget GitHub menampilkan ringkasan repositori dan followers dari GitHub REST API.
+
+Halaman menyediakan empty state ketika data sertifikat belum tersedia. Jalankan seeder agar profil, keahlian, dan proyek contoh tampil.
+
+## Endpoint API
 
 | Method | URL | Fungsi |
 |---|---|---|
+| `GET` | `/api/portfolio/profile` | Memuat profil |
+| `GET` | `/api/portfolio/skills` | Memuat keahlian |
+| `GET` | `/api/portfolio/projects` | Memuat proyek beserta keahlian |
+| `GET` | `/api/portfolio/certificates` | Memuat sertifikat |
 | `POST` | `/api/portfolio/messages` | Mengirim pesan dari formulir kontak |
 
 Endpoint GET dari Latihan 5a (`/api/portfolio/profile`, `skills`, `projects`, `projects/{slug}`, `experiences`, `certificates`) tetap berfungsi.
@@ -103,46 +113,35 @@ Contoh respons **422**:
 | Rate limiting | `throttle:5,1` membatasi 5 request per menit per IP untuk mencegah spam |
 | Status HTTP | 201 untuk resource baru, 422 untuk validasi gagal |
 
-## Screenshot Pengujian
-
-<!-- Simpan gambar di folder docs/ lalu hapus tanda komentar pada baris di bawah. -->
-
-**Bukti 1 — Validasi gagal (422)**
-
-<!-- ![POST 422](docs/lat5b-422.png) -->
-
-**Bukti 2 — Berhasil (201 Created)**
-
-<!-- ![POST 201](docs/lat5b-201.png) -->
-
-**Bukti 3 — Data masuk ke tabel `messages` (`is_read = 0`)**
-
-<!-- ![Tabel messages](docs/lat5b-db-messages.png) -->
-
 ## Cara Menjalankan
 
 ```bash
 git clone https://github.com/muhammadarkaanandrean/Portofolio_V2.git
 cd Portofolio_V2
-git switch Lat-5b_RestAPI_POST
+git switch Lat-6_FetchIntegrasi
 
 composer install
 copy .env.example .env
 php artisan key:generate
+npm install
 ```
 
 Atur koneksi MySQL di `.env` (`DB_DATABASE=portofolio_web`, dan seterusnya), lalu:
 
 ```bash
 php artisan migrate:fresh --seed
-php artisan route:clear
-php artisan route:list --path=api/portfolio/messages
+npm run build
+```
+
+Jalankan Laravel dan buka halaman portofolio:
+
+```bash
 php artisan serve
 ```
 
-Uji di Postman atau Thunder Client: `POST http://127.0.0.1:8000/api/portfolio/messages` dengan header `Accept: application/json` dan body **raw JSON**.
+Untuk pengembangan frontend dengan hot reload, jalankan `npm run dev` di terminal terpisah.
 
-## Struktur File Latihan 5b
+## Struktur Utama
 
 ```
 ├── app/
@@ -150,7 +149,10 @@ Uji di Postman atau Thunder Client: `POST http://127.0.0.1:8000/api/portfolio/me
 │   │   ├── Controllers/Api/PortfolioController.php   # + method storeMessage()
 │   │   └── Requests/StoreMessageRequest.php           # aturan validasi dan pesan error
 │   └── Models/Message.php                             # $fillable 4 kolom
-└── routes/api.php                                     # + POST /messages dengan throttle:5,1
+├── resources/
+│   ├── js/portfolio.js                                # Fetch, rendering, pencarian, dan form kontak
+│   └── views/welcome.blade.php                        # halaman portofolio
+└── routes/api.php                                     # endpoint /api/portfolio/*
 ```
 
 ## Keamanan Repository

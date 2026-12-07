@@ -14,6 +14,12 @@ class ExampleTest extends TestCase
     {
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        $response->assertOk()
+            ->assertSee('id="skills-container"', false)
+            ->assertSee('id="projects-container"', false)
+            ->assertSee('id="certificates-container"', false)
+            ->assertSee('id="github-stats-container"', false)
+            ->assertSee('id="contact-form"', false)
+            ->assertSee('name="sender_email"', false);
     }
 }
