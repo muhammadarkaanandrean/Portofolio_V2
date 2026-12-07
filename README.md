@@ -1,6 +1,6 @@
-# Latihan 5a — RESTful API: GET Endpoints Portofolio Publik
+# Latihan 5b — RESTful API: POST Endpoint, Form Request Validation & Sanitasi
 
-> **Pemrograman Web 2 · BE-2a · Merancang dan membangun RESTful API (GET)**
+> **Pemrograman Web 2 · BE-2b · Endpoint pengiriman pesan kontak**
 
 | | |
 |---|---|
@@ -8,130 +8,152 @@
 | **NPM** | 24312242 |
 | **Kelas** | IF 24 CX |
 | **Mata Kuliah** | Pemrograman Web 2 |
-| **Branch** | `Lat-5a_RestAPI_GET` |
+| **Branch** | `Lat-5b_RestAPI_POST` |
 | **Repository** | https://github.com/muhammadarkaanandrean/Portofolio_V2 |
-| **Link Branch** | https://github.com/muhammadarkaanandrean/Portofolio_V2/tree/Lat-5a_RestAPI_GET |
+| **Link Branch** | https://github.com/muhammadarkaanandrean/Portofolio_V2/tree/Lat-5b_RestAPI_POST |
 
 ## Roadmap
 
 ```
-Lat-4b (Database Migration & Seeder) ✅
+Lat-5a (RESTful API — GET) ✅
         ↓
-Lat-5a (RESTful API — GET)  ← LATIHAN INI
+Lat-5b (RESTful API — POST & Validasi)  ← LATIHAN INI
         ↓
-Lat-5b (RESTful API — POST & Validasi) → Lat-6 (Integrasi Fetch Frontend)
+Lat-6 (Integrasi Fetch ke Frontend)
 ```
 
-## Endpoint API
+## Endpoint
 
-Semua endpoint bersifat **GET** (hanya membaca), tanpa autentikasi, dengan prefix `/api/portfolio`.
-
-| Endpoint | Fungsi | Status |
+| Method | URL | Fungsi |
 |---|---|---|
-| `GET /api/portfolio/profile` | Profil pemilik portofolio | 200 (404 jika data profil kosong) |
-| `GET /api/portfolio/skills` | Daftar skill per kategori | 200 |
-| `GET /api/portfolio/projects` | Daftar proyek beserta skill-nya | 200 |
-| `GET /api/portfolio/projects/{slug}` | Detail satu proyek | 200, atau 404 jika slug tidak ada |
-| `GET /api/portfolio/experiences` | Pendidikan dan pengalaman | 200 |
-| `GET /api/portfolio/certificates` | Sertifikat dan penghargaan | 200 |
+| `POST` | `/api/portfolio/messages` | Mengirim pesan dari formulir kontak |
 
-### Format respons
+Endpoint GET dari Latihan 5a (`/api/portfolio/profile`, `skills`, `projects`, `projects/{slug}`, `experiences`, `certificates`) tetap berfungsi.
 
-Semua respons memakai "amplop" yang konsisten supaya mudah diproses frontend:
+### Body request (JSON)
+
+```json
+{
+    "sender_name": "Budi Santoso",
+    "sender_email": "budi.santoso@gmail.com",
+    "subject": "Tawaran Wawancara Kerja Web Developer",
+    "body": "Halo, kami telah mereview website portofolio Anda dan tertarik berdiskusi."
+}
+```
+
+### Aturan validasi (`StoreMessageRequest`)
+
+| Field | Aturan |
+|---|---|
+| `sender_name` | wajib, string, 3 sampai 100 karakter |
+| `sender_email` | wajib, format email (`email:rfc,dns`), maksimal 255 karakter |
+| `subject` | wajib, string, 3 sampai 150 karakter |
+| `body` | wajib, string, 10 sampai 2000 karakter |
+
+Pesan error ditulis dalam Bahasa Indonesia lewat method `messages()`.
+
+### Kode status
+
+| Status | Kapan terjadi |
+|---|---|
+| **201 Created** | Data valid dan pesan tersimpan ke tabel `messages` |
+| **422 Unprocessable Entity** | Data tidak lolos validasi (respons berisi key `errors`) |
+| **429 Too Many Requests** | Lebih dari 5 request dalam 1 menit dari IP yang sama |
+
+Contoh respons **201**:
 
 ```json
 {
     "status": "success",
-    "message": "Data profil berhasil diambil.",
-    "data": { }
+    "message": "Pesan Anda berhasil dikirim! Terima kasih telah menghubungi saya.",
+    "data": {
+        "id": 1,
+        "sender_name": "Budi Santoso",
+        "sender_email": "budi.santoso@gmail.com",
+        "subject": "Tawaran Wawancara Kerja Web Developer",
+        "body": "Halo, kami telah mereview website portofolio Anda dan tertarik berdiskusi.",
+        "created_at": "9 November 2026, 20:45"
+    }
 }
 ```
 
-Respons error memakai `"status": "error"`, `message` yang menjelaskan masalah, dan `"data": null`. Field internal seperti `created_at` dan `updated_at` tidak ditampilkan.
+Contoh respons **422**:
+
+```json
+{
+    "status": "error",
+    "message": "Validasi data gagal. Silakan periksa kembali form isian Anda.",
+    "errors": {
+        "sender_name": ["Nama pengirim minimal terdiri dari 3 karakter."],
+        "sender_email": ["Format alamat email tidak valid."],
+        "subject": ["Subjek pesan wajib diisi."],
+        "body": ["Isi pesan terlalu pendek, minimal 10 karakter agar maksud pesan jelas."]
+    }
+}
+```
+
+## Lapisan Keamanan
+
+| Lapisan | Penerapan |
+|---|---|
+| Form Request | Validasi dipisahkan dari controller. Controller hanya dijalankan bila data valid |
+| `$request->validated()` | Hanya field yang terdaftar di `rules()` yang diambil. Field liar seperti `is_read` atau `role` dibuang |
+| Sanitasi anti-XSS | `strip_tags()` membuang tag HTML sebelum data disimpan |
+| Mass assignment | Model `Message` memakai `$fillable` berisi 4 kolom saja, tanpa `is_read` |
+| Rate limiting | `throttle:5,1` membatasi 5 request per menit per IP untuk mencegah spam |
+| Status HTTP | 201 untuk resource baru, 422 untuk validasi gagal |
 
 ## Screenshot Pengujian
 
 <!-- Simpan gambar di folder docs/ lalu hapus tanda komentar pada baris di bawah. -->
 
-**1. Profil — 200 OK**
+**Bukti 1 — Validasi gagal (422)**
 
-<!-- ![GET profile](docs/lat5a-profile.png) -->
+<!-- ![POST 422](docs/lat5b-422.png) -->
 
-**2. Skills — 200 OK**
+**Bukti 2 — Berhasil (201 Created)**
 
-<!-- ![GET skills](docs/lat5a-skills.png) -->
+<!-- ![POST 201](docs/lat5b-201.png) -->
 
-**3. Projects (memuat array `skills`) — 200 OK**
+**Bukti 3 — Data masuk ke tabel `messages` (`is_read = 0`)**
 
-<!-- ![GET projects](docs/lat5a-projects.png) -->
-
-**4. Detail proyek (slug valid) — 200 OK**
-
-<!-- ![GET project detail](docs/lat5a-project-detail.png) -->
-
-**5. Detail proyek (slug tidak ada) — 404 Not Found**
-
-<!-- ![GET project 404](docs/lat5a-project-404.png) -->
-
-**6. Experiences — 200 OK**
-
-<!-- ![GET experiences](docs/lat5a-experiences.png) -->
-
-**7. Certificates — 200 OK**
-
-<!-- ![GET certificates](docs/lat5a-certificates.png) -->
-
-**8. Halaman welcome dengan panel API Status**
-
-<!-- ![Panel API Status](docs/lat5a-welcome.png) -->
+<!-- ![Tabel messages](docs/lat5b-db-messages.png) -->
 
 ## Cara Menjalankan
 
 ```bash
 git clone https://github.com/muhammadarkaanandrean/Portofolio_V2.git
 cd Portofolio_V2
-git switch Lat-5a_RestAPI_GET
+git switch Lat-5b_RestAPI_POST
 
 composer install
 copy .env.example .env
 php artisan key:generate
 ```
 
-Atur koneksi MySQL di `.env` (`DB_CONNECTION=mysql`, `DB_DATABASE=portofolio_web`, dan seterusnya), lalu:
+Atur koneksi MySQL di `.env` (`DB_DATABASE=portofolio_web`, dan seterusnya), lalu:
 
 ```bash
 php artisan migrate:fresh --seed
 php artisan route:clear
-php artisan route:list --path=api/portfolio
+php artisan route:list --path=api/portfolio/messages
 php artisan serve
 ```
 
-Buka `http://127.0.0.1:8000/api/portfolio/profile` atau uji dengan Postman / Thunder Client. Gunakan header `Accept: application/json` pada setiap pengujian.
+Uji di Postman atau Thunder Client: `POST http://127.0.0.1:8000/api/portfolio/messages` dengan header `Accept: application/json` dan body **raw JSON**.
 
-## Mengaktifkan Routing API: Laravel 10 vs 11+
-
-- **Laravel 10:** `routes/api.php` sudah ada sejak instalasi dan didaftarkan otomatis lewat `app/Http/Kernel.php`. Tidak ada langkah tambahan.
-- **Laravel 11 dan seterusnya** (project ini memakai Laravel 13): skeleton dibuat ramping sehingga `routes/api.php` **tidak ada** secara bawaan. File itu dibuat dengan perintah `php artisan install:api`. Perintah ini membuat `routes/api.php`, mendaftarkannya di `bootstrap/app.php` pada `withRouting(api: ...)`, memasang Laravel Sanctum, dan menjalankan migrasi `personal_access_tokens`. Setelah itu `php artisan route:list --path=api` menampilkan rute API.
-
-Rute di `routes/api.php` otomatis berprefix `/api` dan memakai middleware `api` yang **stateless** (tanpa session dan CSRF). Karena itu endpoint API tidak boleh ditaruh di `routes/web.php`, sebab request JavaScript akan ditolak dengan error 419 (CSRF token mismatch).
-
-## N+1 Query Problem dan Eager Loading
-
-Masalah N+1 terjadi saat aplikasi mengambil sekumpulan data induk (misalnya 10 proyek) dengan 1 query, lalu untuk setiap proyek menjalankan 1 query tambahan untuk data relasinya (skill). Totalnya 1 + 10 = 11 query. Bila proyeknya 100, jadi 101 query. Semakin banyak data, API semakin lambat, terutama bila database berada di server lain yang punya latensi jaringan.
-
-Solusinya **eager loading** dengan `with()`. Pada project ini `Project::with('skills')->get()` hanya menjalankan 2 query: satu untuk semua proyek, satu untuk semua skill milik proyek-proyek tersebut, berapa pun jumlah proyeknya. Karena itu method `projects()` dan `projectDetail()` memakai `with('skills')`.
-
-## Struktur File Latihan 5a
+## Struktur File Latihan 5b
 
 ```
-├── app/Http/Controllers/Api/PortfolioController.php   # 6 method GET, return JsonResponse
-├── routes/api.php                                     # grup prefix "portfolio"
-└── resources/views/
-    ├── welcome.blade.php                              # memanggil panel API status
-    └── partials/api-status.blade.php                  # panel bukti pengerjaan
+├── app/
+│   ├── Http/
+│   │   ├── Controllers/Api/PortfolioController.php   # + method storeMessage()
+│   │   └── Requests/StoreMessageRequest.php           # aturan validasi dan pesan error
+│   └── Models/Message.php                             # $fillable 4 kolom
+└── routes/api.php                                     # + POST /messages dengan throttle:5,1
 ```
 
-## Keamanan
+## Keamanan Repository
 
 File `.env` berisi kredensial database dan `APP_KEY`, sehingga **tidak diunggah** ke GitHub. Yang ada di repository hanya `.env.example`.
 

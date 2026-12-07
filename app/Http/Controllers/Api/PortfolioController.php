@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreMessageRequest;
 use App\Models\Certificate;
 use App\Models\Experience;
+use App\Models\Message;
 use App\Models\Profile;
 use App\Models\Project;
 use App\Models\Skill;
@@ -14,7 +16,8 @@ use Illuminate\Http\JsonResponse;
 /**
  * PortfolioController
  *
- * Menyajikan data portofolio publik melalui endpoint RESTful (GET saja).
+ * Menyajikan data portofolio publik (GET) dan menerima pesan kontak (POST)
+ * melalui endpoint RESTful.
  * Semua method mengembalikan JsonResponse dengan format amplop yang konsisten:
  * { "status": ..., "message": ..., "data": ... }
  */
@@ -171,6 +174,46 @@ class PortfolioController extends Controller
                 'description'          => $cert->description,
             ]),
         ]);
+    }
+
+    /**
+     * POST /api/portfolio/messages
+     * Menerima dan menyimpan pesan dari formulir kontak.
+     *
+     * Validasi dijalankan lebih dulu oleh StoreMessageRequest (Method Injection).
+     * Jika gagal, Laravel langsung membalas HTTP 422 dan kode di bawah tidak dijalankan.
+     *
+     * @param  StoreMessageRequest  $request  Request yang sudah divalidasi
+     */
+    public function storeMessage(StoreMessageRequest $request): JsonResponse
+    {
+        // 1. Hanya data dari field yang terdaftar di rules() (field lain dibuang otomatis).
+        $validatedData = $request->validated();
+
+        // 2. Sanitasi tambahan: buang tag HTML untuk mencegah Stored XSS.
+        $cleanData = [
+            'sender_name'  => strip_tags($validatedData['sender_name']),
+            'sender_email' => filter_var($validatedData['sender_email'], FILTER_SANITIZE_EMAIL),
+            'subject'      => strip_tags($validatedData['subject']),
+            'body'         => strip_tags($validatedData['body']),
+        ];
+
+        // 3. Simpan ke tabel messages. Kolom is_read otomatis false (default migrasi).
+        $message = Message::create($cleanData);
+
+        // 4. Balas dengan HTTP 201 Created karena ada resource baru yang dibuat.
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Pesan Anda berhasil dikirim! Terima kasih telah menghubungi saya.',
+            'data'    => [
+                'id'           => $message->id,
+                'sender_name'  => $message->sender_name,
+                'sender_email' => $message->sender_email,
+                'subject'      => $message->subject,
+                'body'         => $message->body,
+                'created_at'   => $message->created_at->locale('id')->isoFormat('D MMMM Y, HH:mm'),
+            ],
+        ], 201);
     }
 
     /**
