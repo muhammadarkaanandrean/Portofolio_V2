@@ -1,4 +1,4 @@
-# Latihan 6 — Integrasi Fetch API pada Frontend
+# Latihan 7 — Admin CRUD dan Autentikasi Sanctum
 
 > **Pemrograman Web 2 · Integrasi REST API dan antarmuka portofolio**
 
@@ -8,9 +8,9 @@
 | **NPM** | 24312242 |
 | **Kelas** | IF 24 CX |
 | **Mata Kuliah** | Pemrograman Web 2 |
-| **Branch** | `Lat-6_FetchIntegrasi` |
+| **Branch** | `Lat-7_AdminCRUD` |
 | **Repository** | https://github.com/muhammadarkaanandrean/Portofolio_V2 |
-| **Link Branch** | https://github.com/muhammadarkaanandrean/Portofolio_V2/tree/Lat-6_FetchIntegrasi |
+| **Link Branch** | https://github.com/muhammadarkaanandrean/Portofolio_V2/tree/Lat-7_AdminCRUD |
 
 ## Roadmap
 
@@ -19,10 +19,12 @@ Lat-5a (RESTful API — GET) ✅
         ↓
 Lat-5b (RESTful API — POST & Validasi) ✅
         ↓
-Lat-6 (Integrasi Fetch ke Frontend) ← LATIHAN INI
+Lat-6 (Integrasi Fetch ke Frontend) ✅
+        ↓
+Lat-7 (Admin CRUD dan Autentikasi Sanctum) ← LATIHAN INI
 ```
 
-## Integrasi Frontend
+## Integrasi Frontend (Latihan 6)
 
 Halaman portofolio menggunakan Fetch API untuk mengambil profil, keahlian, proyek, dan sertifikat dari endpoint Laravel. Proyek dapat dicari berdasarkan judul, deskripsi, atau teknologi. Formulir kontak mengirim JSON dan menampilkan pesan validasi per field untuk respons HTTP 422. Widget GitHub menampilkan ringkasan repositori dan followers dari GitHub REST API.
 
@@ -39,6 +41,38 @@ Halaman menyediakan empty state ketika data sertifikat belum tersedia. Jalankan 
 | `POST` | `/api/portfolio/messages` | Mengirim pesan dari formulir kontak |
 
 Endpoint GET dari Latihan 5a (`/api/portfolio/profile`, `skills`, `projects`, `projects/{slug}`, `experiences`, `certificates`) tetap berfungsi.
+
+## Admin CRUD (Latihan 7)
+
+Dashboard admin tersedia di `/admin/login` dan `/admin`. Login menerbitkan personal access token Sanctum yang disimpan di `sessionStorage` untuk sesi tab aktif, berlaku maksimal 8 jam, dan dicabut saat logout. Seluruh endpoint mutasi admin memerlukan bearer token dan akun dengan flag admin.
+
+Dashboard menyediakan CRUD proyek dan keahlian, termasuk menghubungkan proyek dengan keahlian. Penghapusan memerlukan konfirmasi. Field mengikuti skema aplikasi: proyek menggunakan `title`, `slug`, `summary`, `description`, `thumbnail_url`, `demo_url`, `github_url`, dan `is_featured`; keahlian menggunakan `name`, `category`, `level`, dan `icon`.
+
+Seeder akun demo hanya dijalankan pada environment `local` dan `testing`:
+
+| Email | Kata sandi |
+|---|---|
+| `admin@demo.com` | `password123` |
+
+Ganti kredensial demo dan jangan gunakan akun tersebut pada production.
+
+| Method | URL | Akses | Fungsi |
+|---|---|---|---|
+| `POST` | `/api/auth/login` | Publik, dibatasi 5 percobaan per menit per email/IP | Membuat token admin |
+| `GET` | `/api/auth/me` | Admin | Mengambil identitas admin |
+| `POST` | `/api/auth/logout` | Admin | Mencabut token aktif |
+| `GET` | `/api/admin/projects` | Admin | Daftar proyek |
+| `POST` | `/api/admin/projects` | Admin | Membuat proyek |
+| `GET` | `/api/admin/projects/{project}` | Admin | Detail proyek |
+| `PUT/PATCH` | `/api/admin/projects/{project}` | Admin | Memperbarui proyek |
+| `DELETE` | `/api/admin/projects/{project}` | Admin | Menghapus proyek |
+| `GET` | `/api/admin/skills` | Admin | Daftar keahlian |
+| `POST` | `/api/admin/skills` | Admin | Membuat keahlian |
+| `GET` | `/api/admin/skills/{skill}` | Admin | Detail keahlian |
+| `PUT/PATCH` | `/api/admin/skills/{skill}` | Admin | Memperbarui keahlian |
+| `DELETE` | `/api/admin/skills/{skill}` | Admin | Menghapus keahlian |
+
+Kirim header `Authorization: Bearer <token>` untuk endpoint yang memerlukan admin. Endpoint publik Latihan 6 tetap tersedia tanpa autentikasi.
 
 ### Body request (JSON)
 
@@ -118,7 +152,7 @@ Contoh respons **422**:
 ```bash
 git clone https://github.com/muhammadarkaanandrean/Portofolio_V2.git
 cd Portofolio_V2
-git switch Lat-6_FetchIntegrasi
+git switch Lat-7_AdminCRUD
 
 composer install
 copy .env.example .env
@@ -129,15 +163,21 @@ npm install
 Atur koneksi MySQL di `.env` (`DB_DATABASE=portofolio_web`, dan seterusnya), lalu:
 
 ```bash
-php artisan migrate:fresh --seed
+php artisan migrate --seed
 npm run build
 ```
 
-Jalankan Laravel dan buka halaman portofolio:
+`migrate --seed` mempertahankan data yang sudah ada. Gunakan `migrate:fresh --seed` hanya jika database lokal memang boleh dihapus.
+
+Jalankan Laravel dan buka halaman portofolio atau admin:
 
 ```bash
 php artisan serve
 ```
+
+Portofolio: `http://127.0.0.1:8000/`
+
+Login admin: `http://127.0.0.1:8000/admin/login`
 
 Untuk pengembangan frontend dengan hot reload, jalankan `npm run dev` di terminal terpisah.
 
@@ -146,13 +186,17 @@ Untuk pengembangan frontend dengan hot reload, jalankan `npm run dev` di termina
 ```
 ├── app/
 │   ├── Http/
-│   │   ├── Controllers/Api/PortfolioController.php   # + method storeMessage()
-│   │   └── Requests/StoreMessageRequest.php           # aturan validasi dan pesan error
-│   └── Models/Message.php                             # $fillable 4 kolom
+│   │   ├── Controllers/Api/Admin/                    # autentikasi dan CRUD admin
+│   │   ├── Controllers/Api/PortfolioController.php   # endpoint publik
+│   │   ├── Middleware/EnsureAdmin.php                # otorisasi admin
+│   │   └── Requests/Admin/                           # validasi endpoint admin
+│   └── Models/                                        # model portofolio dan user
 ├── resources/
-│   ├── js/portfolio.js                                # Fetch, rendering, pencarian, dan form kontak
-│   └── views/welcome.blade.php                        # halaman portofolio
-└── routes/api.php                                     # endpoint /api/portfolio/*
+│   ├── js/admin.js                                    # login dan interaksi CRUD dashboard
+│   ├── js/portfolio.js                                # Fetch dan form kontak publik
+│   └── views/admin/                                   # login dan dashboard admin
+├── routes/api.php                                     # endpoint publik dan admin
+└── database/seeders/AdminUserSeeder.php               # akun demo local/testing
 ```
 
 ## Keamanan Repository

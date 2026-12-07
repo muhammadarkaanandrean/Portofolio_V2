@@ -472,6 +472,10 @@ async function loadProfile() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    if (!document.getElementById('skills-container')) {
+        return;
+    }
+
     setupProjectSearch();
     setupContactForm();
     loadProfile();

@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\AuthController;
+use App\Http\Controllers\Api\Admin\ProjectController as AdminProjectController;
+use App\Http\Controllers\Api\Admin\SkillController as AdminSkillController;
 use App\Http\Controllers\Api\PortfolioController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,3 +31,22 @@ Route::prefix('portfolio')->name('portfolio.')->group(function () {
         ->middleware('throttle:5,1')
         ->name('messages.store');
 });
+
+Route::prefix('auth')->name('auth.')->group(function () {
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:admin-login')
+        ->name('login');
+
+    Route::middleware(['auth:sanctum', 'admin'])->group(function () {
+        Route::get('/me', [AuthController::class, 'me'])->name('me');
+        Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    });
+});
+
+Route::prefix('admin')
+    ->name('admin.')
+    ->middleware(['auth:sanctum', 'admin'])
+    ->group(function () {
+        Route::apiResource('projects', AdminProjectController::class);
+        Route::apiResource('skills', AdminSkillController::class);
+    });
