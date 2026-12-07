@@ -108,39 +108,14 @@ class PortfolioSeeder extends Seeder
             'description'  => 'Fokus pada UI/UX, desain digital, dan pengembangan aplikasi. Aktif mengerjakan proyek praktikum dan tugas kuliah.',
         ]);
         Experience::create([
-            'title'        => 'Siswa SMA / SMK',                 // GANTI dengan data aslimu
-            'organization' => 'Nama Sekolah Kamu',               // GANTI
+            'title'        => 'Siswa SMA',                 // GANTI dengan data aslimu
+            'organization' => 'SMAN 8 BANDAR LAMPUNG',               // GANTI
             'type'         => 'Pendidikan',
             'start_date'   => '2021-07-01',
             'end_date'     => '2024-06-30',
             'is_current'   => false,
-            'description'  => 'Tulis jurusan dan pencapaian singkatmu di sini.',
-        ]);
-        Experience::create([
-            'title'        => 'Anggota Organisasi',              // GANTI
-            'organization' => 'Nama Organisasi Kampus',          // GANTI
-            'type'         => 'Organisasi',
-            'start_date'   => '2025-01-10',
-            'end_date'     => null,
-            'is_current'   => true,
-            'description'  => 'Tulis tugas atau peran utamamu.',
+            'description'  => 'Jurusan: IPA. Pernah Mengikuti lomba Voli dan kegiatan ekstrakurikuler di sekolah.',
         ]);
 
-        // ===== 5. Certificates =====
-        // CATATAN: ini contoh. GANTI dengan sertifikat aslimu sebelum dikumpulkan.
-        Certificate::create([
-            'title'          => 'Nama Sertifikat Pertama',
-            'issuer'         => 'Dicoding Academy',
-            'issued_date'    => '2025-03-15',
-            'credential_url' => null,
-            'description'    => 'Tulis ringkasan materi sertifikat.',
-        ]);
-        Certificate::create([
-            'title'          => 'Nama Sertifikat Kedua',
-            'issuer'         => 'Coursera',
-            'issued_date'    => '2025-08-20',
-            'credential_url' => null,
-            'description'    => null,
-        ]);
     }
 }
